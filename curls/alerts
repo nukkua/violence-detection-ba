@@ -1,0 +1,27 @@
+BASE_URL=http://localhost:8000
+
+curl -s -X POST "$BASE_URL/alerts" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "user_id": null,
+    "message": "Posible violencia detectada",
+    "confidence": 0.87,
+    "lat": -16.5,
+    "lon": -68.15
+  }' | jq .
+
+
+curl -s "$BASE_URL/alerts?limit=10&offset=0" | jq .
+
+
+ALERT_ID="<uuid>"
+
+curl -s "$BASE_URL/alerts/$ALERT_ID" | jq .
+
+
+
+curl -s -X POST "$BASE_URL/alerts/$ALERT_ID/send" | jq .
+
+
+
+curl -i -X DELETE "$BASE_URL/alerts/$ALERT_ID"

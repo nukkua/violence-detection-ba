@@ -1,0 +1,26 @@
+uv init project-name
+uv add package-name
+
+uv run app/main.py
+
+uv venv .venv/
+
+uv pip sync uv.lock
+
+// always 
+uv lock
+uv sync
+
+
+// bd + api
+// delete bd
+docker compose down -v 
+
+// create container
+docker compose build --no-cache 
+docker compose up
+
+// fucking firewall
+sudo iptables -I DOCKER-USER 1 -i docker0 -j ACCEPT
+// reverse
+sudo iptables -D DOCKER-USER 1

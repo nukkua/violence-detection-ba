@@ -1,0 +1,2 @@
+curl -X POST http://localhost:8000/predict \
+  -F "audio=@sample.wav;type=audio/wav"

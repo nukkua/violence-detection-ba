@@ -1,0 +1,12 @@
+curl -s -X POST http://localhost:8000/users \
+  -H "Content-Type: application/json" \
+  -d '{
+    "nombre": "Ana López",
+    "ci": "9879717",
+    "nacido_el": "1992-10-05",
+    "nacido_en": "Cochabamba",
+    "estado_civil": "Soltera",
+    "profesion": "Arquitecta",
+    "domicilio": "Av. Libertador 456",
+    "genero": "hombre"
+  }' | jq .
