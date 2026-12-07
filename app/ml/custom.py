@@ -5,7 +5,7 @@ import tensorflow as tf
 
 @register_keras_serializable(package="Custom")
 class SpecAugment(L.Layer):
-    """No-op en inferencia (serving). Sólo identidad."""
+    """Pass inputs through unchanged during inference."""
     def __init__(self, time_mask=40, freq_mask=8, **kwargs):
         super().__init__(**kwargs)
         self.time_mask = int(time_mask)
@@ -22,43 +22,43 @@ class SpecAugment(L.Layer):
 @register_keras_serializable(package="Custom")
 class TemporalAttention(L.Layer):
     """
-    Atención temporal compatible con Keras 3 + mixed precision.
-    Devuelve (contexto, pesos). Aseguramos que la Dense hija
-    esté construida al deserializar para poder restaurar pesos.
+    Temporal attention compatible with Keras 3 and mixed precision.
+    Returns (context, weights). The child Dense layer is built at
+    deserialization so its weights can be restored.
     """
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        # Creamos la Dense ya aquí y con dtype de cómputo
+        # Create the Dense layer with the compute dtype
         self.dense = L.Dense(1, dtype=self.compute_dtype)
 
     def build(self, input_shape):
-        # input_shape = (B, T, D). Asegura que la Dense esté build
+        # input_shape = (B, T, D). Build the Dense layer with D input features
         D = int(input_shape[-1])
         self.dense.build((None, D))
         super().build(input_shape)
 
     def build_from_config(self, config):
         """
-        Keras 3 puede llamar esto durante la carga.
-        Si hay build_config con input_shape, pre-construimos la Dense.
+        Keras 3 can call this during loading.
+        Build the Dense layer early if build_config includes input_shape.
         """
         build_cfg = config.get("build_config", {}) if isinstance(config, dict) else {}
         input_shape = build_cfg.get("input_shape", None)
         if input_shape is not None:
-            # input_shape típicamente [None, T, D]
+            # input_shape is typically [None, T, D]
             D = int(input_shape[-1])
-            # Asegura que exista y esté build antes de set_weights
+            # Ensure the Dense layer exists and is built before set_weights
             if self.dense is None:
                 self.dense = L.Dense(1, dtype=self.compute_dtype)
             self.dense.build((None, D))
-        # marca la capa como build; el grafo la revalidará al primer call
+        # Mark the layer as built; the graph revalidates it on the first call
         self.built = True
 
     def call(self, h):
-        # h: [B, T, D] (posible float16)
+        # h: [B, T, D] (possibly float16)
         e = self.dense(h)                 # [B, T, 1]
         a = tf.nn.softmax(e, axis=1)      # [B, T, 1]
-        a = tf.cast(a, h.dtype)           # match dtype con h (evita F16/F32 clash)
+        a = tf.cast(a, h.dtype)           # match h.dtype to avoid float16/float32 conflicts
         ctx = tf.reduce_sum(h * a, axis=1)  # [B, D]
         return ctx, tf.squeeze(a, -1)       # ([B, D], [B, T])
 

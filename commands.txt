@@ -1,15 +1,15 @@
-# Ejecutar desde la raíz del repositorio. Ver README.md para la configuración.
+# Run from the repository root. See README.md for setup.
 
-# Arrancar la API y PostgreSQL (crea .env desde .env.example primero).
+# Start the API and PostgreSQL (create .env from .env.example first).
 docker compose up -d --build
 docker compose logs -f api
 
-# Probar salud y predicción (requiere curl y jq).
+# Check API health and try a prediction (requires curl and jq).
 curl --fail-with-body http://localhost:8000/health
 sh curls/predict
 
-# Detener los servicios sin borrar los datos.
+# Stop the services without deleting data.
 docker compose down
 
-# Restablecer la base de datos local (borra el volumen de PostgreSQL).
+# Reset the local database (deletes the PostgreSQL volume).
 docker compose down -v

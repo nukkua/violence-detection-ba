@@ -17,7 +17,7 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expi
 class Base(DeclarativeBase):
     pass
 
-# Dependency para FastAPI
+# FastAPI dependency
 def get_db():
     db = SessionLocal()
     try:
@@ -26,7 +26,7 @@ def get_db():
         db.close()
 
 def init_db():
-    # Importa los modelos para que Base conozca las tablas
+    # Import the models to register their tables with Base
     from app.models import user as user_model  
     from app.models import alert as alert_model  
     Base.metadata.create_all(bind=engine)

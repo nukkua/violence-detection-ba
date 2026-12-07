@@ -24,7 +24,7 @@ def to_schema(a: AlertORM) -> Alert:
         updated_at=a.updated_at,
     )
 
-@router.post("", response_model=Alert, status_code=status.HTTP_201_CREATED, summary="Crear alerta")
+@router.post("", response_model=Alert, status_code=status.HTTP_201_CREATED, summary="Create an alert")
 def create_alert(payload: AlertCreate, db: Session = Depends(get_db)):
     obj = AlertORM(
         id=uuid4(),
@@ -39,7 +39,7 @@ def create_alert(payload: AlertCreate, db: Session = Depends(get_db)):
     db.refresh(obj)
     return to_schema(obj)
 
-@router.get("", response_model=AlertList, summary="Listar alertas")
+@router.get("", response_model=AlertList, summary="List alerts")
 def list_alerts(
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
@@ -51,22 +51,22 @@ def list_alerts(
     ).scalars().all()
     return {"total": total, "items": [to_schema(r) for r in rows]}
 
-@router.get("/{alert_id}", response_model=Alert, summary="Obtener alerta por ID")
+@router.get("/{alert_id}", response_model=Alert, summary="Get an alert by ID")
 def get_alert(alert_id: UUID, db: Session = Depends(get_db)):
     obj = db.get(AlertORM, alert_id)
     if not obj:
         raise HTTPException(status_code=404, detail="Alerta no encontrada")
     return to_schema(obj)
 
-# Acción: enviar por Telegram (stub ahora; luego cableamos httpx a Telegram)
+# Send an alert through Telegram
 
-@router.post("/{alert_id}/send", response_model=Alert, summary="Enviar alerta por Telegram")
+@router.post("/{alert_id}/send", response_model=Alert, summary="Send an alert through Telegram")
 def send_alert(alert_id: UUID, db: Session = Depends(get_db)):
     obj = db.get(AlertORM, alert_id)
     if not obj:
         raise HTTPException(status_code=404, detail="Alerta no encontrada")
 
-    # Construir el texto
+    # Build the message text
     parts = [f"[ALERTA] {obj.created_at.isoformat()}"]
     if obj.lat is not None and obj.lon is not None:
         parts.append(f"Ubicación: https://maps.google.com/?q={obj.lat},{obj.lon}")
@@ -82,7 +82,7 @@ def send_alert(alert_id: UUID, db: Session = Depends(get_db)):
         else:
             msg_id = svc.send_text(text)
     except TelegramError as e:
-        # error de integración → 502
+        # Return 502 for a Telegram error
         raise HTTPException(status_code=502, detail=f"Telegram: {e}")
 
     obj.sent = True
@@ -94,12 +94,11 @@ def send_alert(alert_id: UUID, db: Session = Depends(get_db)):
 
 
 
-@router.delete("/{alert_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Eliminar alerta")
+@router.delete("/{alert_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete an alert")
 def delete_alert(alert_id: UUID, db: Session = Depends(get_db)):
     obj = db.get(AlertORM, alert_id)
     if not obj:
-        return  # idempotente
+        return  # idempotent
     db.delete(obj)
     db.commit()
     return
-

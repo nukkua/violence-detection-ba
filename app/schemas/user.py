@@ -18,7 +18,7 @@ class UserCreate(BaseModel):
     genero: ShortStr
 
 class UserReplace(BaseModel):
-    """Para PUT: payload completo (mismos campos que create)."""
+    """Full payload for PUT, with the same fields as user creation."""
     nombre: MedStr
     nacido_el: date
     nacido_en: MedStr
@@ -29,7 +29,7 @@ class UserReplace(BaseModel):
     genero: ShortStr
 
 class UserUpdate(BaseModel):
-    """Para PATCH: todos opcionales."""
+    """Partial payload for PATCH; all fields are optional."""
     nombre: Optional[MedStr] = None
     nacido_el: Optional[date] = None
     nacido_en: Optional[MedStr] = None

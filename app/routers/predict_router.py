@@ -18,10 +18,10 @@ from app.ml.model import load_model, predict_from_wav_bytes
 
 router = APIRouter()
 
-log = logging.getLogger("uvicorn.error")  # este logger SI sale en docker logs
+log = logging.getLogger("uvicorn.error")  # This logger appears in Docker logs
 
-TAU_HI = float(os.getenv("PREDICT_TAU_HI", "0.85"))   # ventana urgente → enviar inmediato
-TAU_LO = float(os.getenv("PREDICT_TAU_LO", "0.35"))   # todo bajo → "probable falsa alarma" al final
+TAU_HI = float(os.getenv("PREDICT_TAU_HI", "0.85"))   # Urgent window: notify immediately
+TAU_LO = float(os.getenv("PREDICT_TAU_LO", "0.35"))   # Low confidence: possible false alarm at the end
 MODEL_VERSION = os.getenv("MODEL_VERSION", "h5-v1")
 
 log.info("[predict] init: TAU_HI=%.2f TAU_LO=%.2f MODEL=%s", TAU_HI, TAU_LO, MODEL_VERSION)
@@ -35,10 +35,9 @@ def _loc_line(alert: AlertORM) -> str:
 
 def _send_new_telegram(alert: AlertORM, text: str) -> Optional[str]:
     """
-    Envía SIEMPRE un mensaje NUEVO.
-    - Si hay coords: usa send_location_then_text (envía location y luego texto; retorna message_id del TEXTO).
-    - Si no hay coords: send_text.
-    Devuelve message_id si ok; None si falla.
+    Always send a new message.
+    With coordinates, send the location followed by text; otherwise send only text.
+    Return the text message ID on success, or None on TelegramError.
     """
     try:
         svc = TelegramService()
@@ -108,22 +107,22 @@ def _msg_final_pending(alert: AlertORM, agg_n: int, agg_max: float, agg_mean: fl
     ])
 
 @router.post("", response_model=PredictOut, status_code=status.HTTP_200_OK,
-             summary="Clasifica un tramo de audio; envía Telegram inmediata si urgente, o al final si no hubo urgente")
+             summary="Classify an audio clip and try to notify Telegram if urgent, or at the end if no urgent notice was sent")
 def predict(
     audio: UploadFile,
-    alert_id: UUID = Form(...),              # alert_id creado al detectar la keyword
+    alert_id: UUID = Form(...),              # ID of the alert created by the client
     window_ix: Optional[int] = Form(None),
     start_ms: Optional[int] = Form(None),
     dur_ms: Optional[int] = Form(None),
     final: bool = Form(False),
     db: Session = Depends(get_db),
 ):
-    # 1) validar alerta
+    # 1) Validate the alert
     alert = db.get(AlertORM, alert_id)
     if not alert:
         raise HTTPException(status_code=404, detail="alert_id no existe")
 
-    # 2) inferencia
+    # 2) Run inference
     raw = audio.file.read()
     load_model()
     try:
@@ -131,26 +130,26 @@ def predict(
     except Exception as e:
         raise HTTPException(status_code=415, detail=f"No pude procesar el audio: {e}")
 
-    # También aplicar offset a la confianza actual para las decisiones
+    # Apply an offset to the current confidence score for decisions
     adjusted_conf = min(1.0, conf + 0.05)
     label = "violence" if adjusted_conf >= 0.5 else "non_violence"
     urgent = adjusted_conf >= TAU_HI
 
-    # 3) persistir ventana
+    # 3) Store the window
     win = AlertWindowORM(
         alert_id=alert.id,
         ix=window_ix,
         start_ms=start_ms,
         dur_ms=dur_ms,
         label=label,
-        confidence=adjusted_conf,  # Guardar la confianza ajustada
+        confidence=adjusted_conf,  # Store the adjusted confidence score
         urgent=urgent,
         model_version=MODEL_VERSION,
     )
     db.add(win)
     db.commit()
 
-    # 4) agregados de toda la sesión
+    # 4) Compute session-wide statistics
     rows = db.execute(
         select(AlertWindowORM.confidence, AlertWindowORM.label)
         .where(AlertWindowORM.alert_id == alert.id)
@@ -159,24 +158,24 @@ def predict(
     confs = [float(r[0]) for r in rows]
     labels = [str(r[1]) for r in rows]
 
-    # Aplicar offset de +0.05 para compensar subdetección de la red
+    # Apply a +0.05 offset to compensate for underdetection by the model
     adjusted_confs = [min(1.0, c + 0.05) for c in confs]
     
     agg_n = len(confs)
     agg_max = max(adjusted_confs) if adjusted_confs else 0.0
     
-    # Calcular media de TODAS las ventanas (ajustadas)
+    # Average the adjusted scores across all windows
     agg_mean = float(mean(adjusted_confs)) if adjusted_confs else 0.0
     
-    # has_hi usa confidences ajustadas
+    # has_hi uses adjusted confidence scores
     has_hi = any(lbl == "violence" and c >= TAU_HI for c, lbl in zip(adjusted_confs, labels))
 
     log.info("[predict] alert_id=%s urgent=%s final=%s conf=%.3f agg(n=%d max=%.3f mean=%.3f has_hi=%s)",
              alert.id, urgent, final, conf, agg_n, agg_max, agg_mean, has_hi)
 
-    # 5) envío inmediato SOLO si esta ventana fue urgente y no se envió urgente antes
+    # 5) Notify immediately only for an urgent window with no prior urgent notice
     if urgent:
-        # Verificar si ya se envió un mensaje urgente
+        # Check whether an urgent notice has already been sent
         urgent_already_sent = (alert.sent and alert.message and "urgente" in alert.message.lower())
         
         if not urgent_already_sent:
@@ -195,9 +194,9 @@ def predict(
             else:
                 log.warning("[predict] URGENTE NO enviado (se reintentará al final si llega final=true)")
 
-    # 6) envío al final SOLO si es final Y no hubo envío urgente previo
+    # 6) Notify at the end only if this is the final window and no urgent notice was sent
     if final:
-        # Si ya se envió un mensaje urgente, no enviar mensaje final
+        # Skip the final notice if an urgent notice has already been sent
         urgent_was_sent = (alert.sent and alert.message and "urgente" in alert.message.lower())
         
         if not urgent_was_sent:
@@ -221,7 +220,7 @@ def predict(
             else:
                 log.error("[predict] FINAL NO enviado (quedó sent=False; reintenta manualmente)")
 
-    # 7) decisión para la respuesta (info)
+    # 7) Compute the decision reported in the response
     decision = (
         "confirmed" if has_hi else
         ("dismissed" if (final and agg_max < 0.5 and agg_mean <= TAU_LO) else
@@ -230,7 +229,7 @@ def predict(
 
     return PredictOut(
         label=label,
-        confidence=adjusted_conf,  # Retornar confianza ajustada
+        confidence=adjusted_conf,  # Return the adjusted confidence score
         alert_id=alert.id,
         sent=bool(alert.sent),
         urgent=urgent,

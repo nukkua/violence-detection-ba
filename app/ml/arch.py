@@ -4,7 +4,7 @@ import tensorflow as tf
 
 @register_keras_serializable(package="Custom")
 class SpecAugment(L.Layer):
-    # No-op en serving; en training hacía masking
+    # No-op during inference; applied masking during training
     def __init__(self, time_mask=40, freq_mask=8, **kwargs):
         super().__init__(**kwargs)
         self.time_mask = time_mask

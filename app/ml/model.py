@@ -5,7 +5,7 @@ import tensorflow as tf
 tf.keras.mixed_precision.set_global_policy("float32")
 import numpy as np
 
-from app.ml.arch import build_crnn_model  # arquitectura en código
+from app.ml.arch import build_crnn_model  # model architecture
 
 
 WEIGHTS_PATH = Path(__file__).resolve().parent / "crnn_att.weights.h5"
@@ -29,7 +29,7 @@ def predict_from_wav_bytes(wav_bytes: bytes) -> float:
     if y.ndim > 1:
         y = y.mean(axis=1)
 
-    # 2) Pad/crop a 4s
+    # 2) Pad or trim to four seconds
     SR = 16000
     CLIP_SECONDS = 4.0
     TARGET = int(SR * CLIP_SECONDS)
@@ -38,7 +38,7 @@ def predict_from_wav_bytes(wav_bytes: bytes) -> float:
     else:
         y = y[:TARGET]
 
-    # 3) TF log-mel EXACTO al training
+    # 3) Match the log-mel preprocessing used in training
     x = tf.convert_to_tensor(y, dtype=tf.float32)
 
     N_FFT, HOP = 400, 160
@@ -61,14 +61,14 @@ def predict_from_wav_bytes(wav_bytes: bytes) -> float:
     mel = tf.tensordot(spect, mel_mat, axes=1)   # [frames, mels]
     mel = tf.transpose(mel, (1, 0))              # [mels, time]
 
-    logmel = tf.math.log(mel + 1e-10)            # log natural
+    logmel = tf.math.log(mel + 1e-10)            # natural logarithm
     mean = tf.reduce_mean(logmel, axis=[0, 1], keepdims=True)
     std  = tf.math.reduce_std(logmel, axis=[0, 1], keepdims=True)
-    logmel = (logmel - mean) / (std + 1e-6)      # z-norm por clip
+    logmel = (logmel - mean) / (std + 1e-6)      # per-clip z-score normalization
 
-    # 4) Batch e inferencia: pasa input con NOMBRE (igual que en training)
+    # 4) Batch and run inference with the same named input used in training
     x_in = tf.expand_dims(logmel, 0)             # [1, 64, T]
     m = load_model()
-    y_pred = m.predict({"mel": x_in.numpy()}, verbose=0)  # <- nombre 'mel'
+    y_pred = m.predict({"mel": x_in.numpy()}, verbose=0)  # input name: 'mel'
     prob = float(y_pred.item())
     return max(0.0, min(1.0, prob))

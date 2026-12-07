@@ -41,7 +41,7 @@ async def validation_exc_handler(request: Request, exc: RequestValidationError):
 
 @app.exception_handler(Exception)
 async def unhandled_exc_handler(request: Request, exc: Exception):
-    # logea aquí si quieres: print/reporter/etc.
+    # Optional: log the exception here.
     return JSONResponse(
         status_code=500,
         content={"error": {"code": 500, "message": "Internal Server Error"}},

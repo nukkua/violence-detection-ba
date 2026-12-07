@@ -5,8 +5,8 @@ curl -s -X POST http://localhost:8000/users \
     "ci": "9879717",
     "nacido_el": "1992-10-05",
     "nacido_en": "Cochabamba",
-    "estado_civil": "Soltera",
-    "profesion": "Arquitecta",
+    "estado_civil": "Single",
+    "profesion": "Architect",
     "domicilio": "Av. Libertador 456",
-    "genero": "hombre"
+    "genero": "man"
   }' | jq .

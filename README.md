@@ -1,12 +1,12 @@
-# Detección de posible violencia intrafamiliar a partir de audio
+# Detecting Possible Domestic Violence from Audio
 
-Prototipo de API que clasifica fragmentos de audio asociados a una alerta existente. Guarda usuarios, alertas y resultados por ventana en PostgreSQL y puede enviar notificaciones por Telegram. La API no captura audio ni detecta palabras clave: el cliente crea la alerta y sube cada fragmento.
+A prototype API that classifies audio clips associated with an existing alert. It stores users, alerts, and results for each audio window in PostgreSQL and can send Telegram notifications. The API does not record audio or detect keywords: the client creates the alert and uploads each clip.
 
-El resultado es una estimación del modelo, no una confirmación de un incidente. La API no implementa autenticación: ejecútala en un entorno de pruebas y no uses datos personales ni grabaciones sensibles.
+The model's output is an estimate, not confirmation of an incident. The API does not implement authentication. Run it in a test environment and do not use personal data or sensitive recordings.
 
-## Inicio rápido
+## Quick start
 
-Necesitas Git, Docker con Compose, `curl` y `jq` (para los ejemplos):
+You'll need Git, Docker with Compose, and `curl` and `jq` for the examples:
 
 ```sh
 git clone https://github.com/nukkua/violence-detection-ba.git
@@ -16,9 +16,9 @@ docker compose up -d --build
 curl --fail-with-body http://localhost:8000/health
 ```
 
-Espera a que PostgreSQL y la API arranquen antes de consultar `/health`. La API crea las tablas al iniciar. La documentación interactiva está en [http://localhost:8000/docs](http://localhost:8000/docs). Comprueba que `db_ok` sea `true`; el campo `model_loaded` de este endpoint siempre devuelve `false` y no comprueba la carga del modelo.
+Wait for PostgreSQL and the API to start before calling `/health`. The API creates the database tables at startup. Interactive API documentation is available at [http://localhost:8000/docs](http://localhost:8000/docs). Check that `db_ok` is `true`. The `model_loaded` field always reports `false`; the endpoint does not check whether the model is loaded.
 
-Para ejecutar la API fuera del contenedor con [uv](https://docs.astral.sh/uv/), detén primero el servicio `api` de Compose si está activo. El proyecto fija Python 3.13 en [.python-version](.python-version). Arranca solo PostgreSQL y conecta la API local al puerto publicado:
+To run the API outside the container with [uv](https://docs.astral.sh/uv/), first stop the Compose `api` service if it's running. The project pins Python 3.13 in [.python-version](.python-version). Start only PostgreSQL and connect the local API to the published port:
 
 ```sh
 docker compose up -d db
@@ -26,42 +26,42 @@ uv sync --locked
 POSTGRES_HOST=127.0.0.1 uv run --no-sync uvicorn app.main:app --env-file .env
 ```
 
-La plantilla [.env.example](.env.example) define las variables `POSTGRES_*` y la versión del modelo reportada por la API (`MODEL_VERSION`, que no cambia el archivo de pesos). Si quieres probar envíos reales, configura `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en `.env` con un bot y un chat de prueba. Git no ignora `.env`: no lo incluyas en commits.
+The [.env.example](.env.example) template lists the `POSTGRES_*` variables and `MODEL_VERSION`, which changes the version reported by the API but does not select a different weights file. To test Telegram delivery, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `.env` using a test bot and chat. Git does not ignore `.env`; do not commit it.
 
-## Probar una predicción
+## Try a prediction
 
-Desde la raíz del repositorio, crea una alerta de prueba y envía el WAV de ejemplo. Si configuraste Telegram, usa un chat de pruebas: una ventana urgente puede disparar un envío incluso sin `final=true`.
+From the repository root, create a test alert and upload the sample WAV. If you've configured Telegram, use a test chat: an urgent window can trigger a notification even without `final=true`.
 
 ```sh
 sh curls/predict
 ```
 
-El [ejemplo](curls/predict) crea una alerta con `POST /alerts` y usa su `id` como `alert_id` en la petición multipart a `POST /predict`, junto con `audio`. Puedes enviar más ventanas con el mismo identificador. `window_ix`, `start_ms` y `dur_ms` son metadatos opcionales; `final=true` marca la última petición. La respuesta incluye `label` (`violence` o `non_violence`), `confidence`, `urgent`, `sent` y el resumen acumulado `server_agg` (número de ventanas, máximo, media y decisión).
+The [example](curls/predict) creates an alert with `POST /alerts`, then sends its `id` as `alert_id` alongside `audio` in a multipart request to `POST /predict`. Use the same ID to submit more windows. `window_ix`, `start_ms`, and `dur_ms` are optional metadata; `final=true` marks the last request. The response includes `label` (`violence` or `non_violence`), `confidence`, `urgent`, `sent`, and `server_agg`, a rolling summary with the window count, maximum and mean scores, and decision.
 
-| Ruta | Función |
+| Endpoint | Purpose |
 | --- | --- |
-| `GET /health` | Estado básico de la API y comprobación de PostgreSQL. |
-| `POST /alerts`, `GET /alerts`, `GET /alerts/{alert_id}`, `DELETE /alerts/{alert_id}` | Crear, listar, consultar y solicitar el borrado de alertas. |
-| `POST /predict` | Clasificar y guardar una ventana. Intenta notificar a Telegram si es urgente o, si no se envió un aviso urgente, al recibir `final=true`. |
-| `POST /alerts/{alert_id}/send` | Enviar manualmente una alerta por Telegram. |
-| `POST /notify` | Endpoint simulado: no envía mensajes. |
-| `/users`, `/users/{user_id}` | Crear, listar, consultar, actualizar (PATCH/PUT) y eliminar usuarios. |
+| `GET /health` | Report basic API status and check PostgreSQL connectivity. |
+| `POST /alerts`, `GET /alerts`, `GET /alerts/{alert_id}`, `DELETE /alerts/{alert_id}` | Create, list, retrieve, or request deletion of alerts. |
+| `POST /predict` | Classify and store an audio window. Try to notify Telegram if the window is urgent, or when `final=true` arrives and no urgent notification has been sent. |
+| `POST /alerts/{alert_id}/send` | Send an alert to Telegram manually. |
+| `POST /notify` | Stub endpoint; does not send messages. |
+| `/users`, `/users/{user_id}` | Create, list, retrieve, update (PATCH/PUT), and delete users. |
 
-## Modelo y datos
+## Model and data
 
-El servicio ejecuta inferencia con una red convolucional recurrente (CRNN) con GRU bidireccional y atención temporal. El modelo se construye en [app/ml/arch.py](app/ml/arch.py) y sus [pesos entrenados](app/ml/crnn_att.weights.h5) se cargan en la primera predicción.
+The service runs inference with a convolutional recurrent neural network (CRNN) with a bidirectional GRU and temporal attention. The model is built in [app/ml/arch.py](app/ml/arch.py), and its [trained weights](app/ml/crnn_att.weights.h5) are loaded on the first prediction.
 
-La entrada documentada es WAV a **16 kHz**: el servicio combina los canales si es necesario, recorta o rellena el audio hasta 4 segundos y calcula un espectrograma log-mel normalizado de 64 bandas. [sample.wav](sample.wav) sirve para probar la API. El repositorio no incluye el conjunto de entrenamiento, un pipeline de entrenamiento ni resultados de evaluación.
+The documented input format is **16 kHz** WAV. The service combines channels if needed, trims or pads the audio to four seconds, and computes a normalized 64-band log-mel spectrogram. Use [sample.wav](sample.wav) to test the API. The repository does not include the training dataset, a training pipeline, or evaluation results.
 
-## Estructura y tecnologías
+## Project structure and tech stack
 
-| Ruta | Contenido |
+| Path | Contents |
 | --- | --- |
-| [app/main.py](app/main.py), [app/routers/](app/routers/), [app/schemas/](app/schemas/) | API en FastAPI y esquemas Pydantic, servidos con Uvicorn. |
-| [app/db.py](app/db.py), [app/models/](app/models/) | Persistencia con SQLAlchemy, psycopg y PostgreSQL 16 en Compose. |
-| [app/ml/](app/ml/) | Inferencia con TensorFlow, Keras, NumPy y SoundFile. |
-| [app/services/telegram.py](app/services/telegram.py) | Envío de texto y, si hay coordenadas, ubicación por la API de Telegram mediante HTTPX. |
-| [curls/](curls/), [tests/](tests/) | Ejemplos con curl y pruebas de humo escritas en Fish. |
-| [docker-compose.yml](docker-compose.yml), [pyproject.toml](pyproject.toml), [uv.lock](uv.lock) | Servicios locales y dependencias de Python. |
+| [app/main.py](app/main.py), [app/routers/](app/routers/), [app/schemas/](app/schemas/) | FastAPI routes and Pydantic schemas, served by Uvicorn. |
+| [app/db.py](app/db.py), [app/models/](app/models/) | Persistence with SQLAlchemy, psycopg, and PostgreSQL 16 in Compose. |
+| [app/ml/](app/ml/) | Inference with TensorFlow, Keras, NumPy, and SoundFile. |
+| [app/services/telegram.py](app/services/telegram.py) | Sends text and, when coordinates are available, a location through the Telegram API using HTTPX. |
+| [curls/](curls/), [tests/](tests/) | curl examples and smoke tests written in Fish. |
+| [docker-compose.yml](docker-compose.yml), [pyproject.toml](pyproject.toml), [uv.lock](uv.lock) | Local services and Python dependencies. |
 
-Consulta [commands.txt](commands.txt) para ver los comandos de mantenimiento.
+See [commands.txt](commands.txt) for maintenance commands.
