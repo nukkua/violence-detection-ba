@@ -24,9 +24,9 @@ function fail_with
     exit 1
 end
 
-# helper: curl que devuelve BODY y CODE separados correctamente (fish-friendly)
+# Helper: return the response body and status code separately for Fish
 function curl_body_code
-    # uso: curl_body_code METHOD URL [JSON]
+    # usage: curl_body_code METHOD URL [JSON]
     set method $argv[1]
     set url $argv[2]
     set data $argv[3]
@@ -72,7 +72,7 @@ set GET_CODE (curl -s -o /dev/null -w "%{http_code}" "$BASE_URL/alerts/$ALERT_ID
 test "$GET_CODE" = "200"; or fail_with "GET por id falló (code $GET_CODE)" ""
 green "✅ GET ok"
 
-# 4) SEND (real o stub según tu backend)
+# 4) SEND (real or stubbed, depending on the backend)
 section "POST /alerts/{id}/send"
 set tuple (curl_body_code POST "$BASE_URL/alerts/$ALERT_ID/send")
 set SEND_BODY $tuple[1]
@@ -82,7 +82,7 @@ set SENT (echo $SEND_BODY | jq -r .sent)
 test "$SENT" = "true"; or fail_with "SEND no marcó sent=true" "$SEND_BODY"
 green "✅ SEND ok (sent=true)"
 
-# 5) DELETE (asegúrate de tener este endpoint en el router)
+# 5) DELETE (requires the route to be available)
 section "DELETE /alerts/{id}"
 set DEL_CODE (curl -s -o /dev/null -w "%{http_code}" -X DELETE "$BASE_URL/alerts/$ALERT_ID")
 test "$DEL_CODE" = "204"; or fail_with "DELETE esperaba 204 y obtuvo $DEL_CODE" ""
