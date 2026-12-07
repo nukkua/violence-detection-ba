@@ -1,26 +1,15 @@
-uv init project-name
-uv add package-name
+# Ejecutar desde la raíz del repositorio. Ver README.md para la configuración.
 
-uv run app/main.py
+# Arrancar la API y PostgreSQL (crea .env desde .env.example primero).
+docker compose up -d --build
+docker compose logs -f api
 
-uv venv .venv/
+# Probar salud y predicción (requiere curl y jq).
+curl --fail-with-body http://localhost:8000/health
+sh curls/predict
 
-uv pip sync uv.lock
+# Detener los servicios sin borrar los datos.
+docker compose down
 
-// always 
-uv lock
-uv sync
-
-
-// bd + api
-// delete bd
-docker compose down -v 
-
-// create container
-docker compose build --no-cache 
-docker compose up
-
-// fucking firewall
-sudo iptables -I DOCKER-USER 1 -i docker0 -j ACCEPT
-// reverse
-sudo iptables -D DOCKER-USER 1
+# Restablecer la base de datos local (borra el volumen de PostgreSQL).
+docker compose down -v

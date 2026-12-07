@@ -1,2 +1,10 @@
-curl -X POST http://localhost:8000/predict \
-  -F "audio=@sample.wav;type=audio/wav"
+BASE_URL=${BASE_URL:-http://localhost:8000}
+
+alert=$(curl --fail-with-body --silent --show-error "$BASE_URL/alerts" \
+  -H "Content-Type: application/json" \
+  -d '{"message":"Prueba local de clasificación de audio"}') || exit 1
+alert_id=$(printf '%s\n' "$alert" | jq -er '.id') || exit 1
+
+curl --fail-with-body --silent --show-error "$BASE_URL/predict" \
+  -F "audio=@sample.wav;type=audio/wav" \
+  -F "alert_id=$alert_id"
