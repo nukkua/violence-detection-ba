@@ -34,7 +34,7 @@ set SENT (echo $BODY | jq -r .sent)
 
 echo "label=$LABEL conf=$CONF alert_id=$ALERT_ID sent=$SENT"
 
-# si creó alerta, confirmamos que exista y (si autosend on) que sent=true
+# If an alert ID was returned, confirm it can be retrieved
 if test "$ALERT_ID" != "null" -a -n "$ALERT_ID"
     set GET_CODE (curl -s -o /dev/null -w "%{http_code}" "$BASE_URL/alerts/$ALERT_ID")
     test "$GET_CODE" = "200"; or fail_with "GET alerta $ALERT_ID => $GET_CODE" ""

@@ -1,6 +1,6 @@
 #!/usr/bin/env fish
 
-# Variables con default
+# Default variables
 set -q BASE_URL; or set BASE_URL "http://localhost:8000"
 set -q SAMPLE_WAV; or set SAMPLE_WAV "sample.wav"
 

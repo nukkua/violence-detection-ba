@@ -4,7 +4,7 @@ curl -s -X POST "$BASE_URL/alerts" \
   -H "Content-Type: application/json" \
   -d '{
     "user_id": null,
-    "message": "Posible violencia detectada",
+    "message": "Possible violence detected",
     "confidence": 0.87,
     "lat": -16.5,
     "lon": -68.15

@@ -18,7 +18,7 @@ function must
     end
 end
 
-# CI único para evitar 409 por unique constraint
+# Use a unique CI to avoid a 409 conflict
 set CI_VAL "CI"(date +%s)
 
 # 1) CREATE
@@ -63,7 +63,7 @@ curl --fail -s "$BASE_URL/users/$USER_ID" > /dev/null
 must $status "GET por id falló"
 green "✅ GET ok"
 
-# 4) PATCH (update parcial)
+# 4) PATCH (partial update)
 section "PATCH /users/{id}"
 set PATCH_PAYLOAD (jq -n --arg dom "Zona Sopocachi" --arg ec "Casado" '{domicilio:$dom, estado_civil:$ec}')
 set PATCH_RES (curl --fail -s -X PATCH "$BASE_URL/users/$USER_ID" -H "Content-Type: application/json" -d "$PATCH_PAYLOAD")

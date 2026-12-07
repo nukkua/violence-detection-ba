@@ -8,7 +8,7 @@ router = APIRouter()
 async def notify(payload: NotifyRequest):
     return NotifyResponse(
         ok=True,
-        delivered=False,  # aún sin integración real
+        delivered=False,  # This endpoint does not send notifications
         telegram_message_id=None,
         sent_at=datetime.now(timezone.utc).isoformat()
     )
