@@ -4,6 +4,12 @@ A prototype API that classifies audio clips associated with an existing alert. I
 
 The model's output is an estimate, not confirmation of an incident. The API does not implement authentication. Run it in a test environment and do not use personal data or sensitive recordings.
 
+## Demo
+
+[![Live demo of FastAPI classifying six audio windows from Amanu](doc/demo.gif)](doc/demo.mp4)
+
+[Watch the MP4](doc/demo.mp4) to see a live FastAPI and PostgreSQL 16 session receive `POST /alerts` followed by six 4-second WAV windows via `POST /predict` from the Amanu Android app.
+
 ## Quick start
 
 You'll need Git, Docker with Compose, and `curl` and `jq` for the examples:
